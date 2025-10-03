@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="bn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ART'S Academy — Management</title>
+  <!-- Simple single-file coaching management app
+       Features:
+         - Students (class 6-12) list, admission fee, monthly fee/payments
+         - Weekly exam reports per student
+         - Attendance for students and teachers (mark per date)
+         - Teacher list + class count per teacher
+         - Daily income & expenses tracker
+         - Dashboard totals and export/import JSON
+       How to use:
+         1. Save this file as ARTS_Academy_Manager.html and open in any browser.
+         2. All data is stored in your browser (localStorage). Use Export to save a backup.
+         3. To publish online free, upload to GitHub Pages or Netlify (drag-and-drop).
+  -->
+  <style>
+    :root{--accent:#1f7a8c}
+    body{font-family:system-ui,Segoe UI,Arial; margin:0; padding:0; background:#f6f8f9}
+    header{background:var(--accent); color:white; padding:14px 18px}
+    .container{max-width:1100px;margin:18px auto;padding:12px}
+    .card{background:white;border-radius:10px;padding:12px;margin-bottom:12px;box-shadow:0 6px 18px rgba(20,20,20,0.05)}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1;min-width:240px}
+    label{display:block;font-size:13px;margin-bottom:6px}
+    input,select,textarea,button{padding:8px;border-radius:8px;border:1px solid #ddd;font-size:14px;width:100%;box-sizing:border-box}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+    .btn{cursor:pointer;border:none;background:var(--accent);color:white;padding:8px 10px;border-radius:8px}
+    .muted{color:#666;font-size:13px}
+    .small{font-size:13px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .actions button{margin-right:6px}
+    .summary{display:flex;gap:12px;flex-wrap:wrap}
+    .tile{background:#fff;padding:10px;border-radius:8px;min-width:140px;box-shadow:0 2px 8px rgba(0,0,0,0.03)}
+    .text-right{text-align:right}
+    .danger{background:#ff6b6b}
+    footer{font-size:13px;color:#444;padding:14px;text-align:center}
+  </style>
+</head>
+<body>
+  <header>
+    <div style="max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <h2 style="margin:0">ART'S Academy — Coaching Manager</h2>
+        <div class="muted">Class-based coaching (6 - 12) — student, fees, attendance, results, teachers, finances</div>
+      </div>
+      <div class="muted small">Local browser storage (safe). Export / Import available.</div>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="card">
+      <h3>Dashboard</h3>
+      <div class="summary" id="dashboardTiles"></div>
+    </div>
+
+    <div class="row">
+      <div class="col card">
+        <h3>Students</h3>
+        <div style="margin-bottom:8px">
+          <label>নাম</label>
+          <input id="stuName" placeholder="Student name">
+          <label style="margin-top:8px">শ্রেণী (6-12)</label>
+          <select id="stuClass">
+            <option value="6">6</option>
+            <option value="7">7</option>
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+          </select>
+          <label style="margin-top:8px">Admission Fee (৳)</label>
+          <input id="stuAdmission" type="number" min="0" value="0">
+          <label style="margin-top:8px">Monthly Fee (৳)</label>
+          <input id="stuMonthly" type="number" min="0" value="0">
+          <div style="margin-top:10px" class="flex">
+            <button class="btn" onclick="addStudent()">Add Student</button>
+            <button onclick="clearAll('students')" class="btn" style="background:#ff8a65">Clear Students</button>
+          </div>
+        </div>
+        <div style="margin-top:10px;max-height:300px;overflow:auto">
+          <table id="studentsTable"><thead><tr><th>নাম</th><th>শ্রেণী</th><th>Admission</th><th>Monthly</th><th>Actions</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="col card">
+        <h3>Teachers</h3>
+        <label>নাম</label>
+        <input id="tName" placeholder="Teacher name">
+        <label style="margin-top:8px">বিষয় / ক্লাস</label>
+        <input id="tSubject" placeholder="e.g. Math - 6,7">
+        <div style="margin-top:8px" class="flex">
+          <button class="btn" onclick="addTeacher()">Add Teacher</button>
+          <button onclick="clearAll('teachers')" class="btn" style="background:#ff8a65">Clear Teachers</button>
+        </div>
+        <div style="margin-top:10px;max-height:260px;overflow:auto">
+          <table id="teachersTable"><thead><tr><th>নাম</th><th>বিষয়/ক্লাস</th><th>ক্লাসের সংখ্যা</th><th>Actions</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col card">
+        <h3>Attendance (Student)</h3>
+        <label>তারিখ</label>
+        <input type="date" id="attDate">
+        <div style="margin-top:6px;max-height:200px;overflow:auto" id="attStudentList"></div>
+        <div style="margin-top:8px" class="flex"><button class="btn" onclick="saveStudentAttendance()">Save Attendance</button></div>
+        <div style="margin-top:10px;" class="muted small">Attendance saved per date. Use Dashboard to view summaries.</div>
+      </div>
+
+      <div class="col card">
+        <h3>Attendance (Teacher)</h3>
+        <label>তারিখ</label>
+        <input type="date" id="tAttDate">
+        <div style="margin-top:6px;max-height:200px;overflow:auto" id="attTeacherList"></div>
+        <div style="margin-top:8px" class="flex"><button class="btn" onclick="saveTeacherAttendance()">Save Teacher Attendance</button></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col card">
+        <h3>Weekly Exam Report</h3>
+        <label>তারিখ</label>
+        <input type="date" id="examDate">
+        <label style="margin-top:8px">ছাত্র নির্বাচন</label>
+        <select id="examStudent"></select>
+        <label style="margin-top:8px">স্কোর / মার্কস</label>
+        <input id="examScore" type="number" min="0">
+        <label style="margin-top:8px">রিমার্ক</label>
+        <textarea id="examNote" rows="2"></textarea>
+        <div style="margin-top:8px" class="flex"><button class="btn" onclick="addExam()">Add Report</button></div>
+        <div style="margin-top:10px;max-height:250px;overflow:auto">
+          <table id="examTable"><thead><tr><th>Date</th><th>Student</th><th>Score</th><th>Note</th><th>Actions</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <div class="col card">
+        <h3>Finance (Income & Expense)</h3>
+        <label>তারিখ</label>
+        <input type="date" id="finDate">
+        <label style="margin-top:8px">টাইপ</label>
+        <select id="finType"><option value="income">Income</option><option value="expense">Expense</option></select>
+        <label style="margin-top:8px">বর্ণনা</label>
+        <input id="finDesc" placeholder="e.g. Stationary, Salary, Fee collection">
+        <label style="margin-top:8px">পরিমাণ (৳)</label>
+        <input id="finAmount" type="number" min="0" value="0">
+        <div style="margin-top:8px" class="flex"><button class="btn" onclick="addFinance()">Add Entry</button></div>
+        <div style="margin-top:10px;max-height:220px;overflow:auto">
+          <table id="finTable"><thead><tr><th>Date</th><th>Type</th><th>Desc</th><th>Amount</th><th>Actions</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Backup / Import</h3>
+      <div class="flex">
+        <button class="btn" onclick="exportData()">Export JSON</button>
+        <input type="file" id="importFile">
+        <button class="btn" onclick="importData()">Import JSON</button>
+        <button class="btn" onclick="resetAll()" style="background:#ff6b6b">Factory Reset</button>
+      </div>
+      <div class="muted small" style="margin-top:8px">Exported file contains all records. Import will replace current data.</div>
+    </div>
+
+    <footer class="card">Made for ART'S Academy — open-source single-file. Save the file and open in browser.</footer>
+  </div>
+
+<script>
+// --- Storage keys and helpers
+const STORAGE_KEY = 'arts_academy_data_v1';
+let state = {
+  students: [],
+  teachers: [],
+  attendance_students: {}, // date: {studentId: true}
+  attendance_teachers: {},
+  exams: [],
+  finances: []
+};
+
+function loadState(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){ try{ state = JSON.parse(raw); }catch(e){ console.error('Invalid data'); localStorage.removeItem(STORAGE_KEY);} }
+}
+function saveState(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderAll(); }
+function uid(prefix='id'){return prefix+Math.random().toString(36).slice(2,9)}
+
+// --- Students
+function addStudent(){
+  const name = document.getElementById('stuName').value.trim();
+  const cls = document.getElementById('stuClass').value;
+  const adm = Number(document.getElementById('stuAdmission').value||0);
+  const mon = Number(document.getElementById('stuMonthly').value||0);
+  if(!name) return alert('Please enter name');
+  state.students.push({id:uid('stu_'), name, class:cls, admission:adm, monthly:mon, payments:[]});
+  saveState(); clearStudentForm();
+}
+function clearStudentForm(){document.getElementById('stuName').value='';document.getElementById('stuAdmission').value=0;document.getElementById('stuMonthly').value=0}
+function renderStudents(){
+  const tbody = document.querySelector('#studentsTable tbody'); tbody.innerHTML='';
+  state.students.forEach(s=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.name}</td><td>${s.class}</td><td>৳${s.admission}</td><td>৳${s.monthly}</td><td class="actions"><button onclick="editStudent('${s.id}')">Edit</button> <button onclick="deleteStudent('${s.id}')">Delete</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+function editStudent(id){ const s = state.students.find(x=>x.id==id); if(!s) return; const newName = prompt('নাম', s.name); if(newName!=null) { s.name=newName; saveState(); } }
+function deleteStudent(id){ if(!confirm('Delete student?')) return; state.students = state.students.filter(x=>x.id!=id); saveState(); }
+
+// --- Teachers
+function addTeacher(){ const name=document.getElementById('tName').value.trim(); const sub=document.getElementById('tSubject').value.trim(); if(!name) return alert('Enter teacher name'); state.teachers.push({id:uid('t_'), name, subject:sub, classes_count:0}); saveState(); document.getElementById('tName').value=''; document.getElementById('tSubject').value=''; }
+function renderTeachers(){ const tbody=document.querySelector('#teachersTable tbody'); tbody.innerHTML=''; state.teachers.forEach(t=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${t.name}</td><td>${t.subject}</td><td>${t.classes_count}</td><td class="actions"><button onclick="incClass('${t.id}')">+ class</button> <button onclick="decClass('${t.id}')">- class</button> <button onclick="delTeacher('${t.id}')">Delete</button></td>`; tbody.appendChild(tr); }); }
+function incClass(id){ const t=state.teachers.find(x=>x.id==id); if(t){ t.classes_count++; saveState(); } }
+function decClass(id){ const t=state.teachers.find(x=>x.id==id); if(t && t.classes_count>0){ t.classes_count--; saveState(); } }
+function delTeacher(id){ if(!confirm('Delete teacher?')) return; state.teachers=state.teachers.filter(x=>x.id!=id); saveState(); }
+
+// --- Attendance student
+function renderAttendanceStudentForm(){ const container=document.getElementById('attStudentList'); container.innerHTML=''; const date=document.getElementById('attDate').value || new Date().toISOString().slice(0,10);
+  state.students.forEach(s=>{
+    const id = `att_s_${s.id}`;
+    const div = document.createElement('div'); div.style.display='flex'; div.style.justifyContent='space-between'; div.style.padding='6px 0';
+    const lbl = document.createElement('div'); lbl.textContent = `${s.name} (class ${s.class})`;
+    const chk = document.createElement('input'); chk.type='checkbox'; chk.id=id; chk.checked = (state.attendance_students[date] && state.attendance_students[date][s.id]);
+    div.appendChild(lbl); div.appendChild(chk); container.appendChild(div);
+  });
+}
+function saveStudentAttendance(){ const date=document.getElementById('attDate').value || new Date().toISOString().slice(0,10); state.attendance_students[date]={}; state.students.forEach(s=>{ const id=`att_s_${s.id}`; const checked = document.getElementById(id).checked; if(checked) state.attendance_students[date][s.id]=true; }); saveState(); alert('Saved'); }
+
+// --- Attendance teacher
+function renderAttendanceTeacherForm(){ const container=document.getElementById('attTeacherList'); container.innerHTML=''; const date=document.getElementById('tAttDate').value || new Date().toISOString().slice(0,10);
+  state.teachers.forEach(t=>{
+    const id = `att_t_${t.id}`;
+    const div = document.createElement('div'); div.style.display='flex'; div.style.justifyContent='space-between'; div.style.padding='6px 0';
+    const lbl = document.createElement('div'); lbl.textContent = `${t.name} (${t.subject||'--'})`;
+    const chk = document.createElement('input'); chk.type='checkbox'; chk.id=id; chk.checked = (state.attendance_teachers[date] && state.attendance_teachers[date][t.id]);
+    div.appendChild(lbl); div.appendChild(chk); container.appendChild(div);
+  });
+}
+function saveTeacherAttendance(){ const date=document.getElementById('tAttDate').value || new Date().toISOString().slice(0,10); state.attendance_teachers[date]={}; state.teachers.forEach(t=>{ const id=`att_t_${t.id}`; const checked=document.getElementById(id).checked; if(checked) state.attendance_teachers[date][t.id]=true; }); saveState(); alert('Saved'); }
+
+// --- Exams
+function populateExamStudentSelect(){ const sel=document.getElementById('examStudent'); sel.innerHTML=''; state.students.forEach(s=>{ const opt=document.createElement('option'); opt.value=s.id; opt.textContent=`${s.name} (class ${s.class})`; sel.appendChild(opt); }); }
+function addExam(){ const date=document.getElementById('examDate').value||new Date().toISOString().slice(0,10); const sid=document.getElementById('examStudent').value; const score=Number(document.getElementById('examScore').value||0); const note=document.getElementById('examNote').value||''; if(!sid) return alert('Select student'); state.exams.push({id:uid('ex_'), date, studentId:sid, score, note}); saveState(); document.getElementById('examScore').value=''; document.getElementById('examNote').value=''; }
+function renderExams(){ const tbody=document.querySelector('#examTable tbody'); tbody.innerHTML=''; state.exams.slice().reverse().forEach(e=>{ const s=state.students.find(x=>x.id==e.studentId) || {name:'Unknown'}; const tr=document.createElement('tr'); tr.innerHTML=`<td>${e.date}</td><td>${s.name}</td><td>${e.score}</td><td>${e.note}</td><td><button onclick="delExam('${e.id}')">Delete</button></td>`; tbody.appendChild(tr); }); }
+function delExam(id){ if(!confirm('Delete exam report?')) return; state.exams=state.exams.filter(x=>x.id!=id); saveState(); }
+
+// --- Finance
+function addFinance(){ const date=document.getElementById('finDate').value || new Date().toISOString().slice(0,10); const type=document.getElementById('finType').value; const desc=document.getElementById('finDesc').value||''; const amount=Number(document.getElementById('finAmount').value||0); if(amount<=0) return alert('Enter amount'); state.finances.push({id:uid('f_'), date, type, desc, amount}); saveState(); document.getElementById('finAmount').value=0; document.getElementById('finDesc').value=''; }
+function renderFinances(){ const tbody=document.querySelector('#finTable tbody'); tbody.innerHTML=''; state.finances.slice().reverse().forEach(f=>{ const tr=document.createElement('tr'); tr.innerHTML=`<td>${f.date}</td><td>${f.type}</td><td>${f.desc}</td><td>৳${f.amount}</td><td><button onclick="delFin('${f.id}')">Delete</button></td>`; tbody.appendChild(tr); }); }
+function delFin(id){ if(!confirm('Delete entry?')) return; state.finances=state.finances.filter(x=>x.id!=id); saveState(); }
+
+// --- Backup / Import
+function exportData(){ const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}); const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='arts_academy_backup.json'; a.click(); URL.revokeObjectURL(url); }
+function importData(){ const f = document.getElementById('importFile').files[0]; if(!f) return alert('Select JSON file'); const reader=new FileReader(); reader.onload = e=>{ try{ const obj=JSON.parse(e.target.result); if(!confirm('Import will replace current data. Continue?')) return; state = obj; saveState(); alert('Imported'); }catch(err){ alert('Invalid JSON') } }; reader.readAsText(f); }
+function resetAll(){ if(!confirm('Factory reset? This will delete all data.')) return; state={students:[],teachers:[],attendance_students:{},attendance_teachers:{},exams:[],finances:[]}; saveState(); }
+
+// --- Utilities
+function clearAll(type){ if(!confirm('Clear all '+type+'?')) return; if(type==='students') state.students=[]; if(type==='teachers') state.teachers=[]; saveState(); }
+
+function renderDashboard(){ const el=document.getElementById('dashboardTiles'); el.innerHTML=''; const totalStudents=state.students.length; const totalTeachers=state.teachers.length; const totalIncome = state.finances.filter(f=>f.type==='income').reduce((s,x)=>s+x.amount,0); const totalExpense = state.finances.filter(f=>f.type==='expense').reduce((s,x)=>s+x.amount,0); const today=new Date().toISOString().slice(0,10);
+  const todayStudPres = state.attendance_students[today] ? Object.keys(state.attendance_students[today]).length : 0;
+  const tiles = [
+    {t:'Students',v:totalStudents},
+    {t:'Teachers',v:totalTeachers},
+    {t:'Today Present (Students)',v:todayStudPres},
+    {t:'Income (৳)',v:totalIncome},
+    {t:'Expense (৳)',v:totalExpense}
+  ];
+  tiles.forEach(x=>{ const d=document.createElement('div'); d.className='tile'; d.innerHTML=`<div class="muted small">${x.t}</div><div style="font-size:18px;font-weight:600">${x.v}</div>`; el.appendChild(d); });
+}
+
+function renderAll(){ renderStudents(); renderTeachers(); populateExamStudentSelect(); renderExams(); renderFinances(); renderAttendanceStudentForm(); renderAttendanceTeacherForm(); renderDashboard(); }
+
+// init
+loadState(); renderAll();
+
+// auto update attendance forms when date changes
+document.getElementById('attDate').addEventListener('change', renderAttendanceStudentForm);
+document.getElementById('tAttDate').addEventListener('change', renderAttendanceTeacherForm);
+</script>
+</body>
+</html>
